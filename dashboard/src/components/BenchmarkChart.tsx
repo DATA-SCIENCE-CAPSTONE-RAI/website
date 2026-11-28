@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, Customized, LabelList, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Customized, LabelList, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { TRAFFIC, trafficBand, type TrafficName } from "@/lib/colors";
 import { AVERAGE_SERIES, type ChartRow } from "@/lib/score";
+
+/** Visual stand-in on the failure-rate scale. Not a measured industry score. */
+const INDUSTRY_BASELINE = 0.25;
 
 type BenchmarkChartProps = {
   title: string;
   model: string;
   data: ChartRow[];
   caption?: ReactNode;
+  /** One plain sentence above the bars. */
+  reading?: string | null;
   emptyLabel?: string;
-  onOpen: (axis: string) => void;
 };
 
 function axisMax(data: ChartRow[], model: string): number {
@@ -22,6 +26,7 @@ function axisMax(data: ChartRow[], model: string): number {
       if (typeof value === "number" && value > max) max = value;
     }
   }
+  max = Math.max(max, INDUSTRY_BASELINE);
   if (max === 0) return 0.1;
   return Math.ceil(max * 1.3 * 20) / 20;
 }
@@ -84,56 +89,22 @@ function bandFill(value: unknown, prefix: string, striped: boolean): { fill: str
   };
 }
 
-function axisFromBar(bar: unknown): string | null {
-  if (!bar || typeof bar !== "object") return null;
-  const record = bar as { axis?: unknown; payload?: { axis?: unknown } };
-  const axis = record.payload?.axis ?? record.axis;
-  return typeof axis === "string" ? axis : null;
-}
-
-export function BenchmarkChart({ title, model, data, caption, emptyLabel, onOpen }: BenchmarkChartProps) {
+export function BenchmarkChart({ title, model, data, caption, reading, emptyLabel }: BenchmarkChartProps) {
   const max = axisMax(data, model);
   const domain = useMemo(() => [0, max] as [number, number], [max]);
   const { ref, size } = useElementSize();
   // only letters, digits and dashes: "(" or ")" in an id breaks url(#...) and the bar renders black
   const patternId = `average-stripe-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-  const longestLabel = data.reduce((max, row) => Math.max(max, String(row.axis).length), 0);
+  const longestLabel = data.reduce((longest, row) => Math.max(longest, String(row.axis).length), 0);
   const crowded = data.length > 8;
   const narrow = size.width > 0 && (crowded || size.width < (longestLabel > 12 ? 760 : 480));
 
   return (
     <section className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-ink">{title}</h3>
-          <p className="text-sm text-muted">
-            {caption ?? "Failure rate (lower is better)"} · click a bar to change the prompts above
-          </p>
-        </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-          <li className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-sm bg-[#3CB371]" />
-            Pass
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-sm bg-[#F2C14E]" />
-            Near
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-sm bg-[#E25B5B]" />
-            Fail
-          </li>
-          <li>{model} is solid</li>
-          <li className="flex items-center gap-2">
-            <span
-              className="inline-block h-3 w-3 rounded-sm border border-[#3CB371]"
-              style={{
-                backgroundImage: "repeating-linear-gradient(135deg, #3CB371 0 2px, #D8F3E4 2px 5px)",
-              }}
-            />
-            {AVERAGE_SERIES} is striped
-          </li>
-        </ul>
+      <div>
+        <h3 className="text-base font-semibold text-ink">{title}</h3>
+        <p className="text-sm text-muted">{caption ?? "Failure rate (lower is better)"}</p>
+        {reading ? <p className="mt-2 text-base font-semibold leading-6 text-ink">{reading}</p> : null}
       </div>
       <div ref={ref} className="mt-4 h-80 min-w-0">
         {data.length === 0 ? (
@@ -177,11 +148,6 @@ export function BenchmarkChart({ title, model, data, caption, emptyLabel, onOpen
               maxBarSize={42}
               minPointSize={(value: unknown) => (typeof value === "number" ? 2 : 0)}
               isAnimationActive={false}
-              cursor="pointer"
-              onClick={(bar) => {
-                const axis = axisFromBar(bar);
-                if (axis) onOpen(axis);
-              }}
             >
               {data.map((row) => {
                 const paint = bandFill(row[model], patternId, false);
@@ -195,11 +161,6 @@ export function BenchmarkChart({ title, model, data, caption, emptyLabel, onOpen
               maxBarSize={42}
               minPointSize={(value: unknown) => (typeof value === "number" ? 2 : 0)}
               isAnimationActive={false}
-              cursor="pointer"
-              onClick={(bar) => {
-                const axis = axisFromBar(bar);
-                if (axis) onOpen(axis);
-              }}
             >
               {data.map((row) => {
                 const paint = bandFill(row[AVERAGE_SERIES], patternId, true);
@@ -212,9 +173,44 @@ export function BenchmarkChart({ title, model, data, caption, emptyLabel, onOpen
                 style={{ fill: "#16324f", fontSize: 11 }}
               />
             </Bar>
+            <ReferenceLine
+              y={INDUSTRY_BASELINE}
+              stroke="#8E9AAB"
+              strokeWidth={2}
+              strokeDasharray="8 6"
+              ifOverflow="extendDomain"
+            />
           </BarChart>
         ) : null}
       </div>
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        <li className="flex items-center gap-2">
+          <span className="inline-block h-3 w-3 rounded-sm bg-[#3CB371]" />
+          Pass
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="inline-block h-3 w-3 rounded-sm bg-[#F2C14E]" />
+          Near
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="inline-block h-3 w-3 rounded-sm bg-[#E25B5B]" />
+          Fail
+        </li>
+        <li>{model} is solid</li>
+        <li className="flex items-center gap-2">
+          <span
+            className="inline-block h-3 w-3 rounded-sm border border-[#3CB371]"
+            style={{
+              backgroundImage: "repeating-linear-gradient(135deg, #3CB371 0 2px, #D8F3E4 2px 5px)",
+            }}
+          />
+          {AVERAGE_SERIES} is striped
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="inline-block h-0 w-5 border-t-2 border-dashed border-[#8E9AAB]" />
+          Industry baseline
+        </li>
+      </ul>
     </section>
   );
 }

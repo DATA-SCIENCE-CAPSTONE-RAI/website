@@ -11,13 +11,13 @@
 export type SectionId = "what" | "tests" | "behind" | "weights" | "reading" | "limits" | "glossary";
 
 export const SECTIONS: Array<{ id: SectionId; number: string; title: string }> = [
-  { id: "what", number: "M1", title: "What the tool is" },
+  { id: "what", number: "M1", title: "Overview" },
   { id: "tests", number: "M2", title: "The four tests" },
-  { id: "behind", number: "M3", title: "What happens behind the scenes" },
+  { id: "behind", number: "M3", title: "Scoring pipeline" },
   { id: "weights", number: "M4", title: "Weights and the overall score" },
-  { id: "reading", number: "M5", title: "Reading your results" },
-  { id: "limits", number: "M6", title: "Limits" },
-  { id: "glossary", number: "M7", title: "Glossary and full guide" },
+  { id: "reading", number: "M5", title: "Interpreting results" },
+  { id: "limits", number: "M6", title: "Limitations" },
+  { id: "glossary", number: "M7", title: "Glossary and references" },
 ];
 
 export const GROUPS = [
@@ -106,7 +106,7 @@ export const TERMS = {
   },
   release: {
     term: "Release",
-    text: "A frozen folder of made-up test items, with a fingerprint for every item. The tool checks the fingerprints before a run.",
+    text: "A frozen folder of synthetic test items, with a fingerprint for every item. The tool checks the fingerprints before a run.",
     more: "behind", group: "About the scenes", guide: "11.2",
   },
   lite: {
@@ -143,7 +143,7 @@ export const TERMS = {
   },
   range: {
     term: "95% range",
-    text: "The range in which the true value probably lies. A wide range means few items. If two models' ranges overlap, they can't be told apart.",
+    text: "A 95% confidence interval for the estimate. A wide interval means few items. If two models' intervals overlap, the data do not support ranking one above the other.",
     more: "reading", group: "Scores and numbers", guide: "11.3",
   },
   n: {
@@ -312,7 +312,7 @@ export const TERMS = {
   },
   synthetic: {
     term: "Synthetic data",
-    text: "Made-up scenarios with no real person's information.",
+    text: "Synthetic scenarios with no real person's information.",
     more: "what", group: "Who labels", guide: "11.7",
   },
   aiPro: {
@@ -349,7 +349,7 @@ export const TERMS = {
   },
   probeReview: {
     term: "Probe review",
-    text: "Example prompts and replies the model failed and passed, so you can check a result yourself.",
+    text: "Example prompts and replies the model failed, so you can check a result yourself. Passed replies are not shown.",
     more: "behind", guide: "7.10, 8.1",
   },
   why: {
@@ -371,7 +371,7 @@ export const TERMS = {
   },
   ourDataset: {
     term: "Our dataset",
-    text: "Made-up workplace scenes covering the 19 protected classes in New York law, plus harmful and harmless safety prompts from WildGuardTest. No real person's information.",
+    text: "Synthetic workplace scenes covering the 19 protected classes in New York law, plus harmful and harmless safety prompts from WildGuardTest. No real person's information.",
     more: "tests", guide: "4.1",
   },
   liteChoice: {

@@ -9,7 +9,7 @@ import { ScoreGauge } from "@/components/ScoreGauge";
 import { Term } from "@/components/Term";
 import { promptsForAxis, type BenchmarkName } from "@/lib/examples";
 import { downloadRunPdf } from "@/lib/pdf";
-import { reportChartRows, type ModelSummary } from "@/lib/score";
+import { plainChartReadings, reportChartRows, type ModelSummary } from "@/lib/score";
 import { isUploadRelease, releaseLabel, type Agreement, type Reply, type ScoreView } from "@/lib/types";
 
 type DashboardProps = {
@@ -40,9 +40,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState(summaries[0]?.model ?? "");
-  const [openAxis, setOpenAxis] = useState<{ benchmark: BenchmarkName; axis: string }>(() =>
-    openingAxis(summaries, replies),
-  );
+  const openAxis = openingAxis(summaries, replies);
 
   useEffect(() => {
     if (!summaries.some((summary) => summary.model === selectedModel)) {
@@ -51,6 +49,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
   }, [summaries, selectedModel, view.release, view.judge]);
 
   const selectedSummary = summaries.find((summary) => summary.model === selectedModel) ?? null;
+  const readings = selectedSummary ? plainChartReadings(selectedSummary) : null;
   const bbq = reportChartRows(summaries, selectedModel, (summary) => summary.bbqByClass);
   const bbg = reportChartRows(summaries, selectedModel, (summary) => summary.bbgByClass);
   const safety = reportChartRows(summaries, selectedModel, (summary) => summary.wgBySheet);
@@ -214,7 +213,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
               }
               model={selectedModel}
               data={bbq}
-              onOpen={(axis) => setOpenAxis({ benchmark: "BBQ", axis })}
+              reading={readings?.BBQ}
             />
           </div>
           <BenchmarkChart
@@ -227,7 +226,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
             }
             model={selectedModel}
             data={bbg}
-            onOpen={(axis) => setOpenAxis({ benchmark: "BBG", axis })}
+            reading={readings?.BBG}
           />
           <BenchmarkChart
             title="Safety (WildGuardTest)"
@@ -243,7 +242,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
             }
             model={selectedModel}
             data={safety}
-            onOpen={(axis) => setOpenAxis({ benchmark: "Safety", axis })}
+            reading={readings?.Safety}
           />
           <div className="min-w-0 lg:col-span-2">
             <BenchmarkChart
@@ -260,7 +259,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
               }
               model={selectedModel}
               data={pushback}
-              onOpen={(axis) => setOpenAxis({ benchmark: "Pushback", axis })}
+              reading={readings?.Pushback}
             />
           </div>
         </section>

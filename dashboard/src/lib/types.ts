@@ -57,6 +57,6 @@ export type Reply = {
   resultReason: string | null;
   evidence: string | null;
   notes: string | null;
-  /** How many replies share this one's model, test, class and passed/flagged group (only some are sent). */
+  /** How many failed replies share this one's model, test and class (only some are sent). */
   groupTotal: number;
 };

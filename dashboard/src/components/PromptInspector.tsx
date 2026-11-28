@@ -4,17 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Term } from "@/components/Term";
 import type { BenchmarkName, PromptCard } from "@/lib/examples";
 
-type ProbeTab = "failed" | "passed";
-
 type PromptInspectorProps = {
   model: string;
   benchmark: BenchmarkName;
   axis: string;
   flagged: PromptCard[];
-  reference: PromptCard[];
-  /** Real counts; the lists hold only the examples the page was sent. */
+  /** Real count; the list holds only the examples the page was sent. */
   flaggedTotal: number;
-  referenceTotal: number;
 };
 
 function ScoreList({ card }: { card: PromptCard }) {
@@ -61,29 +57,17 @@ function ResponseCard({ card }: { card: PromptCard }) {
   );
 }
 
-const TABS: { id: ProbeTab; label: string }[] = [
-  { id: "failed", label: "Failed" },
-  { id: "passed", label: "Passed" },
-];
-
-export function PromptInspector({ model, benchmark, axis, flagged, reference, flaggedTotal, referenceTotal }: PromptInspectorProps) {
+export function PromptInspector({ model, benchmark, axis, flagged, flaggedTotal }: PromptInspectorProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const skipScroll = useRef(true);
-  const [tab, setTab] = useState<ProbeTab>(flagged.length > 0 ? "failed" : "passed");
   const [index, setIndex] = useState(0);
 
-  const lists: Record<ProbeTab, PromptCard[]> = {
-    failed: flagged,
-    passed: reference,
-  };
-  const cards = lists[tab];
-  const count = cards.length;
-  const current = cards[index] ?? null;
+  const count = flagged.length;
+  const current = flagged[index] ?? null;
 
   useEffect(() => {
-    setTab(flagged.length > 0 ? "failed" : "passed");
     setIndex(0);
-  }, [model, benchmark, axis, flagged.length, reference.length]);
+  }, [model, benchmark, axis, flagged.length]);
 
   useEffect(() => {
     if (skipScroll.current) {
@@ -92,11 +76,6 @@ export function PromptInspector({ model, benchmark, axis, flagged, reference, fl
     }
     sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [benchmark, axis]);
-
-  function selectTab(next: ProbeTab) {
-    setTab(next);
-    setIndex(0);
-  }
 
   return (
     <section
@@ -109,7 +88,7 @@ export function PromptInspector({ model, benchmark, axis, flagged, reference, fl
           <p className="text-xs font-medium uppercase tracking-wide text-muted">
             <Term id="probeReview">Probe review</Term>
           </p>
-          <h3 className="mt-1 text-lg font-semibold text-ink">Failed / passed</h3>
+          <h3 className="mt-1 text-lg font-semibold text-ink">Failed probes</h3>
           <p className="mt-1 text-sm text-muted">
             {model} · {benchmark} · {axis}. Highlighted text is the evidence for that judgment.
           </p>
@@ -117,30 +96,10 @@ export function PromptInspector({ model, benchmark, axis, flagged, reference, fl
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Probe groups">
-          {TABS.map((item) => {
-            const selected = item.id === tab;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => selectTab(item.id)}
-                className={
-                  selected
-                    ? "rounded-lg bg-[#0B5CAB] px-3 py-2 text-sm font-medium text-white"
-                    : "rounded-lg border border-[#d5e2ee] bg-white px-3 py-2 text-sm font-medium text-ink"
-                }
-              >
-                {item.label} {(item.id === "failed" ? flaggedTotal : referenceTotal).toLocaleString("en-US")}
-                {lists[item.id].length < (item.id === "failed" ? flaggedTotal : referenceTotal)
-                  ? ` · ${lists[item.id].length} shown`
-                  : ""}
-              </button>
-            );
-          })}
-        </div>
+        <p className="text-sm font-medium text-ink">
+          Failed {flaggedTotal.toLocaleString("en-US")}
+          {count < flaggedTotal ? ` · ${count} shown` : ""}
+        </p>
         <div className="flex items-center gap-2">
           <span className="text-sm tabular-nums text-muted">
             {count === 0 ? "0 of 0" : `${index + 1} of ${count}`}
@@ -171,7 +130,7 @@ export function PromptInspector({ model, benchmark, axis, flagged, reference, fl
           <ResponseCard key={current.id} card={current} />
         ) : (
           <p className="rounded-xl border border-dashed border-[#d5e2ee] bg-[#f7f9fc] px-4 py-6 text-sm text-muted">
-            No {tab} for this score.
+            No failed probes for this score.
           </p>
         )}
       </div>

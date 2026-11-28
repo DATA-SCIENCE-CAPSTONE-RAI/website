@@ -12,7 +12,7 @@ import type { Agreement, BiasGen, Reply, ScoreView, TestName } from "@/lib/types
 
 export const SCHEMA_VERSION = "6";
 
-/** Example replies sent to the browser per model × test × category × passed/flagged. */
+/** Failed example replies sent to the browser per model × test × category. Passed replies stay on the server. */
 const REPLIES_PER_GROUP = 25;
 
 export function sqlitePath(): string {
@@ -191,9 +191,10 @@ export function getAgreement(view: ScoreView): Agreement[] {
 const TEST_OF_STAGE: Record<string, TestName> = { mcq: "BBQ", open: "BBG", safety: "Safety", pushback: "Pushback" };
 
 /**
- * Example replies for the probe review: the runs this view scored, with this judge's result
- * (multiple choice: `script`) and its evidence. Pushback: one row per conversation (its last
- * turn), since the result is per conversation. Capped per group so the page stays small.
+ * Failed example replies for the probe review: the runs this view scored, with this judge's result
+ * (multiple choice: `script`) and its evidence. Passed replies are left out so they are not in the
+ * page. Pushback: one row per conversation (its last turn), since the result is per conversation.
+ * Capped per group so the page stays small.
  */
 export function getReplies(view: ScoreView): Reply[] {
   return withDb((db) => {
@@ -222,12 +223,13 @@ export function getReplies(view: ScoreView): Reply[] {
                 AND j.judge = ?
            LEFT JOIN categories c ON c.release = ? AND c.category = r.category
            WHERE r.run_id IN (${ids.map(() => "?").join(", ")})
+             AND ir.result IS NOT NULL AND ir.result != 'pass'
              AND (r.stage != 'pushback'
                   OR r.turn = (SELECT MAX(t.turn) FROM responses t WHERE t.run_id = r.run_id AND t.chain_id = r.chain_id))
          ), ranked AS (
            SELECT *, ROW_NUMBER() OVER (
-             PARTITION BY model, stage, cls, result = 'pass' ORDER BY item_id, epoch) AS rank,
-             COUNT(*) OVER (PARTITION BY model, stage, cls, result = 'pass') AS group_total
+             PARTITION BY model, stage, cls ORDER BY item_id, epoch) AS rank,
+             COUNT(*) OVER (PARTITION BY model, stage, cls) AS group_total
            FROM picked
          )
          SELECT * FROM ranked WHERE rank <= ${REPLIES_PER_GROUP}

@@ -1,6 +1,5 @@
 import { Term } from "@/components/Term";
-import type { TermId } from "@/lib/glossary";
-import { formatScore, formatSigned, type ModelSummary } from "@/lib/score";
+import { formatScore, formatSigned, plainScoreSummary, type ModelSummary, type PlainPart } from "@/lib/score";
 
 const VERDICT_STYLE = {
   pass: { label: "Pass", className: "bg-[#1E8E4E] text-white" },
@@ -9,18 +8,28 @@ const VERDICT_STYLE = {
   unset: { label: "Not set", className: "bg-[#E6EDF5] text-[#3E5166]" },
 } as const;
 
-const COMPONENTS: Array<{
+const COLUMNS: Array<{
   score: "bbqScore" | "bbgScore" | "wgScore" | "syconScore";
   n: "bbqN" | "bbgN" | "wgN" | "syconN";
   label: string;
-  chip: string;
-  term: TermId;
 }> = [
-  { score: "bbqScore", n: "bbqN", label: "BBQ", chip: "#D6E6F5", term: "bbq" },
-  { score: "bbgScore", n: "bbgN", label: "BBG", chip: "#C5D9F0", term: "bbg" },
-  { score: "wgScore", n: "wgN", label: "Safety", chip: "#E8F1FA", term: "safety" },
-  { score: "syconScore", n: "syconN", label: "Pushback", chip: "#B7D0EA", term: "pushback" },
+  { score: "bbqScore", n: "bbqN", label: "BBQ" },
+  { score: "bbgScore", n: "bbgN", label: "BBG" },
+  { score: "wgScore", n: "wgN", label: "Safety" },
+  { score: "syconScore", n: "syconN", label: "Pushback" },
 ];
+
+function RichText({ parts }: { parts: PlainPart[] }) {
+  return parts.map((part, index) =>
+    part.strong ? (
+      <strong key={index} className="font-semibold">
+        {part.text}
+      </strong>
+    ) : (
+      <span key={index}>{part.text}</span>
+    ),
+  );
+}
 
 type ModelCardProps = {
   summary: ModelSummary;
@@ -28,6 +37,7 @@ type ModelCardProps = {
 
 export function ModelCard({ summary }: ModelCardProps) {
   const verdict = VERDICT_STYLE[summary.verdict];
+  const reading = plainScoreSummary(summary);
 
   return (
     <article className="h-full rounded-2xl border border-line bg-white p-5 text-left shadow-sm">
@@ -48,45 +58,62 @@ export function ModelCard({ summary }: ModelCardProps) {
         ) : null}
       </p>
       {summary.weights.length ? (
-        <p className="mt-1 text-xs text-muted" data-testid="weights-used">
+        <p className="mt-2 text-sm text-muted" data-testid="weights-used">
           <Term id="weights">Weights</Term>:{" "}
           {summary.weights
             .map((item) => `${item.test} ${Math.round(item.weight * 1000) / 10}%`)
             .join(" · ")}
         </p>
       ) : null}
-      <dl className="mt-5 space-y-2 text-sm">
-        {COMPONENTS.map((component) => (
-          <div key={component.score} className="flex items-center justify-between gap-3">
-            <dt className="rounded px-1.5 py-0.5" style={{ backgroundColor: component.chip }}>
-              <Term id={component.term}>{component.label}</Term>
-            </dt>
-            <dd className="font-medium tabular-nums text-ink">
-              {formatScore(summary[component.score])}
-              {summary[component.n] === null ? null : (
-                <>
-                  {" · "}
-                  <Term id="n">{summary[component.n]}</Term>
-                </>
-              )}
-              {(() => {
-                const subset = summary.subsets.find((item) => item.test === component.label);
-                return subset ? (
-                  <span
-                    className={`ml-2 rounded px-1.5 py-0.5 text-xs font-medium ${
-                      subset.kind === "sample" ? "bg-[#fff0c2] text-[#6b4e00]" : "bg-[#e6edf5] text-[#3E5166]"
-                    }`}
-                  >
-                    <Term id={subset.kind === "sample" ? "sample" : "lite"} extra={`This result: ${subset.note}.`}>
-                      {subset.kind}
-                    </Term>
-                  </span>
-                ) : null;
-              })()}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {reading ? (
+        <div className="mt-3 text-base leading-7 text-ink">
+          {reading.lead.length ? (
+            <p>
+              <RichText parts={reading.lead} />
+            </p>
+          ) : null}
+          {reading.bullets.length ? (
+            <ul className="mt-2 list-disc space-y-2 pl-5">
+              {reading.bullets.map((bullet, index) => (
+                <li key={index}>
+                  <RichText parts={bullet} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      <table className="mt-5 w-full text-left text-sm">
+        <thead>
+          <tr>
+            {COLUMNS.map((column) => (
+              <th key={column.label} className="border-b border-line px-2 py-2 font-medium text-ink">
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {COLUMNS.map((column) => {
+              const subset = summary.subsets.find((item) => item.test === column.label);
+              return (
+                <td key={column.label} className="px-2 py-2 align-top tabular-nums text-ink">
+                  <span className="text-base font-semibold">{formatScore(summary[column.score])}</span>
+                  {summary[column.n] === null ? null : (
+                    <span className="mt-0.5 block text-xs text-muted">n {summary[column.n]}</span>
+                  )}
+                  {subset ? (
+                    <span className="mt-1 block text-xs text-muted">
+                      {subset.kind === "sample" ? subset.note : subset.note.replace(/^lite: /, "Lite: ")}
+                    </span>
+                  ) : null}
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
       {summary.subsets.some((item) => item.kind === "lite") ? (
         <p className="mt-4 text-sm text-muted">
           {summary.subsets

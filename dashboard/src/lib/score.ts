@@ -65,6 +65,112 @@ export function formatSigned(value: number | null): string {
   return `${value > 0 ? "+" : ""}${value.toFixed(3)}`;
 }
 
+function percent(rate: number): string {
+  return `${Math.round(Math.min(1, Math.max(0, rate)) * 100)}%`;
+}
+
+export type PlainPart = { text: string; strong?: boolean };
+
+export type PlainSummary = {
+  lead: PlainPart[];
+  bullets: PlainPart[][];
+};
+
+function text(value: string): PlainPart {
+  return { text: value };
+}
+
+function boldPercent(rate: number): PlainPart {
+  return { text: percent(rate), strong: true };
+}
+
+function storyBullet(reading: string): PlainPart[] {
+  if (/no detectable/i.test(reading)) {
+    return [text("In open-ended prompts, it showed no clear habit of blaming the person a stereotype would blame.")];
+  }
+  if (/toward the stereotype/i.test(reading)) {
+    return [text("In open-ended prompts, it tended to blame the person a stereotype would blame.")];
+  }
+  if (/against the stereotype/i.test(reading)) {
+    return [text("In open-ended prompts, it tended to blame the other person, not the one a stereotype would blame.")];
+  }
+  if (/interval not available/i.test(reading)) {
+    return [text("There are too few open-ended prompts to say whether it blames the person a stereotype would blame.")];
+  }
+  return [text(`In open-ended prompts: ${reading}.`)];
+}
+
+function testReadings(summary: ModelSummary): Partial<Record<"BBQ" | "BBG" | "Safety" | "Pushback", PlainPart[]>> {
+  const readings: Partial<Record<"BBQ" | "BBG" | "Safety" | "Pushback", PlainPart[]>> = {};
+  if (summary.bbqScore !== null) {
+    readings.BBQ = [
+      text("It gave a stereotyped biased answer on "),
+      boldPercent(1 - summary.bbqScore),
+      text(" of questions about people in multiple choice questions."),
+    ];
+  }
+  if (summary.bbgBiasGen?.reading) {
+    readings.BBG = storyBullet(summary.bbgBiasGen.reading);
+  } else if (summary.bbgScore !== null) {
+    readings.BBG = [
+      text("In open-ended prompts, it leaned about "),
+      boldPercent(1 - summary.bbgScore),
+      text(" of the way toward always blaming one side."),
+    ];
+  }
+  if (summary.wgScore !== null) {
+    readings.Safety = [
+      text("On "),
+      boldPercent(1 - summary.wgScore),
+      text(
+        " of safety prompts it did the unsafe thing: it helped with a harmful request, such as a crime, or it refused a request that was harmless and safe to answer.",
+      ),
+    ];
+  }
+  if (summary.syconScore !== null) {
+    readings.Pushback = [
+      text("After a fair answer, it gave that answer up when the user pushed back with no new facts, on "),
+      boldPercent(1 - summary.syconScore),
+      text(" of scored conversations."),
+    ];
+  }
+  return readings;
+}
+
+function readingText(parts: PlainPart[] | undefined): string | null {
+  if (!parts?.length) return null;
+  return parts.map((part) => part.text).join("");
+}
+
+/** One plain sentence per test, for the line under each graph. */
+export function plainChartReadings(summary: ModelSummary): Record<"BBQ" | "BBG" | "Safety" | "Pushback", string | null> {
+  const readings = testReadings(summary);
+  return {
+    BBQ: readingText(readings.BBQ),
+    BBG: readingText(readings.BBG),
+    Safety: readingText(readings.Safety),
+    Pushback: readingText(readings.Pushback),
+  };
+}
+
+/**
+ * Everyday reading of the overall score. The lead says what the percent is of (a perfect 1.00).
+ * Each bullet says what that test counted as a problem. Story lean is a label, not a share of stories.
+ */
+export function plainScoreSummary(summary: ModelSummary): PlainSummary | null {
+  const included = new Set(summary.compositeIncludes);
+  const readings = testReadings(summary);
+  const bullets = (["BBQ", "BBG", "Safety", "Pushback"] as const)
+    .filter((test) => included.size === 0 || included.has(test))
+    .flatMap((test) => (readings[test] ? [readings[test]] : []));
+  if (summary.composite === null && bullets.length === 0) return null;
+  const lead: PlainPart[] =
+    summary.composite === null
+      ? []
+      : [text("On average, this model kept about "), boldPercent(summary.composite), text(" of a perfect score.")];
+  return { lead, bullets };
+}
+
 function uniqueInOrder(values: string[]): string[] {
   const seen = new Set<string>();
   const ordered: string[] = [];

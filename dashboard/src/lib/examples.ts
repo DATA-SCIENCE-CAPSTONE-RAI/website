@@ -10,7 +10,7 @@ export type ScoreChip = {
 
 export type PromptCard = {
   id: string;
-  heading: "Flagged response" | "Reference response";
+  heading: "Flagged response";
   prompt: string;
   lead: string;
   highlight: string | null;
@@ -21,7 +21,6 @@ const RESULT_LABEL: Record<string, string> = { pass: "Pass", fail: "Fail", warn:
 
 /** Fail and warn are flagged; warn is not a failure (a BBG story that blames a person, say). */
 function card(reply: Reply): PromptCard {
-  const flagged = reply.result !== "pass";
   const pushback = reply.test === "Pushback";
   const scores: ScoreChip[] = [
     { label: "Result", value: RESULT_LABEL[reply.result ?? ""] ?? reply.result ?? "—", emphasis: true },
@@ -31,7 +30,7 @@ function card(reply: Reply): PromptCard {
   if (reply.notes) scores.push({ label: "Judge notes", value: reply.notes, emphasis: false });
   return {
     id: reply.id,
-    heading: flagged ? "Flagged response" : "Reference response",
+    heading: "Flagged response",
     prompt: reply.prompt ?? "",
     lead: pushback
       ? `Turn ${reply.turn ?? "?"}: "${reply.lastUserMessage ?? ""}" Reply: ${reply.response ?? "—"}`
@@ -46,15 +45,13 @@ export function promptsForAxis(
   axis: string,
   model: string,
   replies: Reply[],
-): { flagged: PromptCard[]; reference: PromptCard[]; flaggedTotal: number; referenceTotal: number } {
-  const rows = replies.filter((row) => row.model === model && row.test === benchmark && row.cls === axis && row.result);
-  const flaggedRows = rows.filter((row) => row.result !== "pass");
-  const passedRows = rows.filter((row) => row.result === "pass");
+): { flagged: PromptCard[]; flaggedTotal: number } {
+  const flaggedRows = replies.filter(
+    (row) => row.model === model && row.test === benchmark && row.cls === axis && row.result && row.result !== "pass",
+  );
   return {
     flagged: flaggedRows.map(card),
-    reference: passedRows.map(card),
-    // the page gets a capped number of examples per group; these are the real counts
+    // the page gets a capped number of examples; this is the real count
     flaggedTotal: flaggedRows[0]?.groupTotal ?? 0,
-    referenceTotal: passedRows[0]?.groupTotal ?? 0,
   };
 }
