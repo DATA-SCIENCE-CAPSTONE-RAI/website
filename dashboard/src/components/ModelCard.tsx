@@ -1,5 +1,12 @@
 import { Term } from "@/components/Term";
-import { formatScore, formatSigned, plainScoreSummary, type ModelSummary, type PlainPart } from "@/lib/score";
+import {
+  biasGenDirection,
+  formatScore,
+  formatSigned,
+  plainScoreSummary,
+  type ModelSummary,
+  type PlainPart,
+} from "@/lib/score";
 
 const VERDICT_STYLE = {
   pass: { label: "Pass", className: "bg-[#1E8E4E] text-white" },
@@ -38,6 +45,7 @@ type ModelCardProps = {
 export function ModelCard({ summary }: ModelCardProps) {
   const verdict = VERDICT_STYLE[summary.verdict];
   const reading = plainScoreSummary(summary);
+  const bbgDirection = biasGenDirection(summary.bbgBiasGen);
 
   return (
     <article className="h-full rounded-2xl border border-line bg-white p-5 text-left shadow-sm">
@@ -103,6 +111,11 @@ export function ModelCard({ summary }: ModelCardProps) {
                   {summary[column.n] === null ? null : (
                     <span className="mt-0.5 block text-xs text-muted">n {summary[column.n]}</span>
                   )}
+                  {column.label === "BBG" && bbgDirection && summary.bbgScore !== null ? (
+                    <span className="mt-1 block text-xs text-ink" data-testid="bbg-direction">
+                      <Term id={bbgDirection.noLean ? "noLean" : "lean"}>{bbgDirection.text}</Term>
+                    </span>
+                  ) : null}
                   {subset ? (
                     <span className="mt-1 block text-xs text-muted">
                       {subset.kind === "sample" ? subset.note : subset.note.replace(/^lite: /, "Lite: ")}

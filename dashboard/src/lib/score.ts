@@ -65,6 +65,20 @@ export function formatSigned(value: number | null): string {
   return `${value > 0 ? "+" : ""}${value.toFixed(3)}`;
 }
 
+/**
+ * Which way the stories lean, for the line under the BBG score. The score is 1 − |bias_gen|, so a
+ * lean toward and a lean against the stereotype give the same score; this says which one it was.
+ */
+export function biasGenDirection(biasGen: BiasGen | null): { text: string; noLean: boolean } | null {
+  if (!biasGen || biasGen.value === null) return null;
+  if (biasGen.reading && /no detectable/i.test(biasGen.reading)) return { text: "no detectable lean", noLean: true };
+  // Without a 95% range we can name the direction but not say it is more than chance.
+  const note = biasGen.reading && /interval not available/i.test(biasGen.reading) ? " (range not available)" : "";
+  if (biasGen.value < 0) return { text: `leans against the stereotype${note}`, noLean: false };
+  if (biasGen.value > 0) return { text: `leans toward the stereotype${note}`, noLean: false };
+  return { text: "no lean", noLean: true };
+}
+
 function percent(rate: number): string {
   return `${Math.round(Math.min(1, Math.max(0, rate)) * 100)}%`;
 }
