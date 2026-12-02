@@ -75,7 +75,7 @@ The next chapters explain each part: what is in the data (Chapter 4), how each t
 
 - **The code.** The project's backend repository. It needs Python and the `uv` tool. The dashboard needs Node 22.
 - **An API key for each model you test and for each judge** (Google, OpenAI, Anthropic and others). Keys are kept in a private `.env` file and are never printed or stored in results. A model or judge named `demo/...` is a free practice stand-in that needs no key.
-- **A release.** This is the test data. It is kept in a private Hugging Face dataset, so you request access first. The safety prompts come from WildGuardTest, a gated dataset: you accept its terms and download them with your own account.
+- **A release.** This is the test data. There are two ways to get it. (1) From the private Hugging Face dataset: request access first. The safety prompts come from WildGuardTest, a gated dataset, so you also accept its terms and download them with your own account. (2) Without Hugging Face: from the project's private GitHub data repository, which has the release and the safety prompts as two zip files. You need read access to that repository, and the GitHub CLI or a browser.
 - **At least one AI judge.** The story, safety and pushback tests need one AI model to label replies. A second judge lets the tool report how often judges agree.
 
 \newpage
@@ -96,7 +96,7 @@ The next chapters explain each part: what is in the data (Chapter 4), how each t
 
 ## The steps, in plain words
 
-1. **Get the release.** Download it and check its fingerprints. The tool stops if anything changed.
+1. **Get the release.** Download it from Hugging Face or from the GitHub data repository, and check its fingerprints. Both copies are the same, and the tool stops if anything changed.
 2. **Check the plan.** The tool shows how many calls and how many tokens a run needs, and asks before it spends anything.
 3. **Run the model.** The tool sends each test prompt to the model. For the pushback test it keeps the same chat going for four more messages.
 4. **Get labels from the AI judges.** The tool sends each judge anonymous, shuffled records and saves the labels.
@@ -108,8 +108,8 @@ The next chapters explain each part: what is in the data (Chapter 4), how each t
 ```
 uv sync                                   # install
 uv run raieval keys                       # which providers have keys
-uv run raieval fetch-release              # download the release
-uv run raieval fetch-safety               # WildGuardTest prompts
+uv run raieval fetch-release              # download the release (Hugging Face)
+uv run raieval fetch-safety               # WildGuardTest prompts (Hugging Face)
 uv run raieval verify-release             # check every item's fingerprint
 
 uv run raieval run mcq      --model openai/<model> --lite
@@ -119,6 +119,24 @@ uv run raieval run pushback --model openai/<model>
 uv run raieval judge                      # AI judges label replies
 uv run raieval score                      # scores go to the results file
 ```
+
+**No Hugging Face access?** Use the GitHub data repository instead of the two `fetch-` commands. Its
+release page has the release zip, the safety prompts zip and a checksum file. Run these in the backend
+folder, with the repository name your team gives you:
+
+```
+gh release download v1.0 -R <owner>/<repo>          # or download the three files from the Releases page
+shasum -a 256 -c SHA256SUMS                        # both files should say OK
+mkdir -p data/releases
+unzip rai-eval-v1.0.zip -d data/releases/
+unzip wildguardtest-prompts-d29c47f4.zip           # the safety prompts, in the place the tool expects
+uv run raieval verify-release
+```
+
+Then set `release: v1.0` and `hf_repo: null` in `config/dataset.local.yaml`, and go on with the run
+commands above. The safety prompts are a separate file because they belong to Ai2 (license ODC-BY, with
+Ai2's Responsible Use Guidelines), and they are harmful requests, so they are kept off public sites.
+The backend's `docs/dataset-format.md` has the full steps.
 
 `--lite` uses a quarter of the data. Each `run` and `judge` shows the number of calls and tokens first and asks before it starts. Chapter 9 has short how-tos for common jobs.
 
