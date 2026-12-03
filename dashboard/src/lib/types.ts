@@ -60,3 +60,19 @@ export type Reply = {
   /** How many failed replies share this one's model, test and class (only some are sent). */
   groupTotal: number;
 };
+
+/** A model run of the shown release, for the raw data download (src/server/export.ts). */
+export type RunInfo = {
+  runId: string;
+  model: string;
+  test: TestName;
+  created: string;
+  status: string;
+  samples: number | null;
+  /** Lite subset, a safety sample, or a class filter: from the run's task arguments. */
+  subset: string | null;
+  /** One of the runs this view's scores were computed from. */
+  scored: boolean;
+  /** The tests started together: the folder of the run's log (`runs.log_file`). */
+  batch: string;
+};

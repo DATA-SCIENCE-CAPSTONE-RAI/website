@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { BenchmarkChart } from "@/components/BenchmarkChart";
 import { ModelCard } from "@/components/ModelCard";
 import { PromptInspector } from "@/components/PromptInspector";
+import { RawDataExport } from "@/components/RawDataExport";
 import { ScoreGauge } from "@/components/ScoreGauge";
 import { Term } from "@/components/Term";
 import { promptsForAxis, type BenchmarkName } from "@/lib/examples";
 import { downloadRunPdf } from "@/lib/pdf";
 import { plainChartReadings, reportChartRows, type ModelSummary } from "@/lib/score";
-import { isUploadRelease, releaseLabel, type Agreement, type Reply, type ScoreView } from "@/lib/types";
+import { isUploadRelease, releaseLabel, type Agreement, type Reply, type RunInfo, type ScoreView } from "@/lib/types";
 
 type DashboardProps = {
   view: ScoreView;
@@ -18,6 +19,8 @@ type DashboardProps = {
   summaries: ModelSummary[];
   replies: Reply[];
   agreement: Agreement[];
+  /** Model runs of this release, for the raw data download. */
+  runs: RunInfo[];
   githubUrl: string;
   docsUrl: string;
 };
@@ -35,7 +38,7 @@ function openingAxis(summaries: ModelSummary[], replies: Reply[]): { benchmark: 
   return { benchmark: "BBQ", axis: "" };
 }
 
-export function Dashboard({ view, views, summaries, replies, agreement, githubUrl, docsUrl }: DashboardProps) {
+export function Dashboard({ view, views, summaries, replies, agreement, runs, githubUrl, docsUrl }: DashboardProps) {
   const router = useRouter();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -300,6 +303,11 @@ export function Dashboard({ view, views, summaries, replies, agreement, githubUr
             </table>
           </section>
         ) : null}
+      </div>
+
+      {/* outside #run-report, so it is not in the PDF */}
+      <div className="mt-6">
+        <RawDataExport model={selectedModel} runs={runs} />
       </div>
     </div>
   );

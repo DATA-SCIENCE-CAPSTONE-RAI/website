@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ScoreClassRow, ScoreSummaryRow } from "@/lib/score";
-import type { Agreement, BiasGen, Reply, ScoreView, TestName } from "@/lib/types";
+import type { Agreement, BiasGen, Reply, RunInfo, ScoreView, TestName } from "@/lib/types";
 
 /**
  * Reads the evaluation backend's results database (raieval, docs/results-schema.md there).
@@ -259,5 +259,64 @@ export function getReplies(view: ScoreView): Reply[] {
         groupTotal: Number(row.group_total),
       };
     });
+  });
+}
+
+function subsetOf(taskArgs: string | null): string | null {
+  if (!taskArgs) return null;
+  try {
+    const args = JSON.parse(taskArgs) as Record<string, unknown>;
+    const parts: string[] = [];
+    if (args.lite) parts.push("lite");
+    if (args.sample) parts.push(`sample of ${args.sample}`);
+    if (args.split && args.split !== "test") parts.push(`${args.split} split`);
+    const cats = Array.isArray(args.categories)
+      ? args.categories
+      : typeof args.categories === "string" && args.categories
+        ? args.categories.split(",")
+        : [];
+    if (cats.length) parts.push(`${cats.length} ${cats.length === 1 ? "class" : "classes"}`);
+    return parts.length ? parts.join(", ") : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A run's batch: the folder its Inspect log is in (`runs.log_file`). The backend's web jobs write
+ * every test they start to one folder (`<time>_<model>`), and `raieval run` to `--log-dir`
+ * (default `runs/<today>`), so runs in one folder were started together.
+ */
+function batchOf(logFile: string | null): string | null {
+  const parts = (logFile ?? "").replace(/\\/g, "/").replace(/\/+$/, "").split("/");
+  return parts.length > 1 ? parts[parts.length - 2] || null : null;
+}
+
+/** Model runs of this view's release, newest first, marking the ones its scores used. */
+export function listRuns(view: ScoreView): RunInfo[] {
+  return withDb((db) => {
+    const scored = new Set<string>();
+    const rows = db
+      .prepare(`SELECT run_ids FROM scores WHERE release = ? AND judge = ? AND category = 'all' AND test != 'overall'`)
+      .all(view.release, view.judge) as Array<{ run_ids: string | null }>;
+    for (const row of rows) for (const id of JSON.parse(row.run_ids ?? "[]") as string[]) scored.add(id);
+    const runs = db
+      .prepare(
+        `SELECT run_id, model, stage, created, status, samples, task_args, log_file FROM runs
+         WHERE release = ? AND stage NOT LIKE 'judge:%'
+         ORDER BY model, created DESC`,
+      )
+      .all(view.release) as Array<Record<string, unknown>>;
+    return runs.map((run) => ({
+      runId: String(run.run_id),
+      model: String(run.model),
+      test: TEST_OF_STAGE[String(run.stage)] ?? (String(run.stage) as TestName),
+      created: String(run.created),
+      status: String(run.status),
+      samples: num(run.samples),
+      subset: subsetOf(text(run.task_args)),
+      scored: scored.has(String(run.run_id)),
+      batch: batchOf(text(run.log_file)) ?? String(run.run_id),
+    }));
   });
 }
