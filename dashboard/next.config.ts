@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
   // gitignored; DEPLOY.md) with the build; without this, the server bundle leaves the files out.
   outputFileTracingIncludes: {
     "/": ["./data/results.sqlite"],
+    "/api/export": ["./data/results.sqlite"],
     "/api/backend/[...path]": ["./data/backend-snapshot.json"],
   },
   webpack: (config, { isServer }) => {

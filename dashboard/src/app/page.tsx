@@ -9,6 +9,7 @@ import {
   getReplies,
   getScoreByClass,
   getScoreSummary,
+  listRuns,
   listViews,
   schemaProblem,
   sqlitePath,
@@ -88,6 +89,7 @@ export default async function Home({
         summaries={summaries}
         replies={getReplies(view)}
         agreement={getAgreement(view)}
+        runs={listRuns(view)}
         githubUrl={githubUrl}
         docsUrl={docsUrl}
       />

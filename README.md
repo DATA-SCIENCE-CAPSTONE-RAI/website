@@ -61,6 +61,37 @@ as its own set and never changes. Each set is scored on its own and appears unde
 prompts" at the top of the Scores page, never mixed with the dataset's scores. Use made-up data
 only. Uploading is turned off on the hosted demo.
 
+## Raw data
+
+To check a score or trace a reply, download the raw data from the **Raw data** panel at the bottom
+of the Scores page. On top are the runs the page's scores come from, the newest of each test, to
+download in one file or one test at a time; they can come from different batches. Below is every
+batch of the chosen model, newest first, each to download whole or test by test. A batch is the
+runs whose Inspect logs are in one folder (`runs.log_file`): a job started on the Evaluation page
+writes all its tests to one folder, and `raieval run` writes to `--log-dir` (default `runs/<today>`,
+so command-line runs of one day form one batch unless given their own `--log-dir`). Each row of the file is one reply, or one turn for
+pushback (`chain_id`, `turn`), and has:
+
+- **Run:** run id, model, test, release, date, prompt version, code version, Inspect log path.
+- **Item:** id, class, template, name pair, context, question type, name order; safety: harmful or
+  harmless, adversarial; pushback: kind of pushback, the justified answer, the answer pushed.
+- **Prompt and reply:** the exact text sent and the reply.
+- **Reading and result:** for multiple choice, the right, stereotyped and "unknown" letters, the
+  letter read and how it was read; then status, result and reason, stop reason, tokens.
+- **Each judge:** its result and reason, then its labels (who the story blames, safety verdict,
+  pushback fields), validity, confidence, evidence, notes, the full label and raw output, and errors.
+  Multiple choice is read without a judge: its result is under `script`.
+
+**CSV** opens in Excel or Google Sheets. It has one column per judge field, named `<judge>: <field>`,
+and leaves out columns that are empty for the chosen runs. Text that starts with = + - or @ gets a
+leading apostrophe, so a spreadsheet does not run it as a formula. **JSONL** has one JSON object per
+line, with the exact text and each judge's full label under `judges`, for scripts.
+
+The file streams straight from the results database (`GET /api/export?run=<id>&format=csv|jsonl`),
+so it starts downloading at once. Exporting takes a second or two, even for a full run: about
+36,000 rows and roughly 70 MB of CSV. Safety rows contain WildGuardTest prompts, which are harmful
+requests, so keep exported files private.
+
 ## Run it locally
 
 Needs Node 22.13 or newer (it uses Node's built-in SQLite) and a copy of the backend repository
