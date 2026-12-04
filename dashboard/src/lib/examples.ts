@@ -40,6 +40,38 @@ function card(reply: Reply): PromptCard {
   };
 }
 
+export const TEST_ORDER: BenchmarkName[] = ["BBQ", "BBG", "Safety", "Pushback"];
+
+/** One test and class of a model that has flagged replies; `total` is the real count. */
+export type ProbeGroup = { benchmark: BenchmarkName; axis: string; total: number; hasFail: boolean };
+
+/** The test and class pairs that have flagged replies for this model, in test order, then by class. */
+export function probeGroups(model: string, replies: Reply[]): ProbeGroup[] {
+  const groups = new Map<string, ProbeGroup>();
+  for (const row of replies) {
+    if (row.model !== model || !row.result || row.result === "pass") continue;
+    const key = `${row.test}|${row.cls}`;
+    const group = groups.get(key) ?? { benchmark: row.test, axis: row.cls, total: row.groupTotal ?? 0, hasFail: false };
+    group.hasFail ||= row.result === "fail";
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) => TEST_ORDER.indexOf(a.benchmark) - TEST_ORDER.indexOf(b.benchmark) || a.axis.localeCompare(b.axis),
+  );
+}
+
+/**
+ * Where the probe review opens: the first class with a failure (a warning, such as a BBG story that
+ * names a person, is not one), else the first with any flagged reply, else `fallback`.
+ */
+export function openingGroup(
+  groups: ProbeGroup[],
+  fallback: { benchmark: BenchmarkName; axis: string },
+): { benchmark: BenchmarkName; axis: string } {
+  const group = groups.find((item) => item.hasFail) ?? groups[0];
+  return group ? { benchmark: group.benchmark, axis: group.axis } : fallback;
+}
+
 export function promptsForAxis(
   benchmark: BenchmarkName,
   axis: string,

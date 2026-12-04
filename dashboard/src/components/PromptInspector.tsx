@@ -1,17 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Term } from "@/components/Term";
-import type { BenchmarkName, PromptCard } from "@/lib/examples";
+import { TEST_ORDER, type BenchmarkName, type ProbeGroup, type PromptCard } from "@/lib/examples";
 
 type PromptInspectorProps = {
   model: string;
   benchmark: BenchmarkName;
   axis: string;
+  /** Every test and class of this model with flagged replies, for the pickers. */
+  groups: ProbeGroup[];
+  onPick: (benchmark: BenchmarkName, axis: string) => void;
   flagged: PromptCard[];
   /** Real count; the list holds only the examples the page was sent. */
   flaggedTotal: number;
 };
+
+const pickerClass = "rounded-lg border border-[#d5e2ee] bg-white px-3 py-2 text-sm text-ink";
 
 function ScoreList({ card }: { card: PromptCard }) {
   return (
@@ -57,29 +62,21 @@ function ResponseCard({ card }: { card: PromptCard }) {
   );
 }
 
-export function PromptInspector({ model, benchmark, axis, flagged, flaggedTotal }: PromptInspectorProps) {
-  const sectionRef = useRef<HTMLElement>(null);
-  const skipScroll = useRef(true);
+export function PromptInspector({ model, benchmark, axis, groups, onPick, flagged, flaggedTotal }: PromptInspectorProps) {
   const [index, setIndex] = useState(0);
 
   const count = flagged.length;
   const current = flagged[index] ?? null;
+  const totalOf = (test: BenchmarkName) =>
+    groups.filter((group) => group.benchmark === test).reduce((sum, group) => sum + group.total, 0);
+  const classes = groups.filter((group) => group.benchmark === benchmark);
 
   useEffect(() => {
     setIndex(0);
   }, [model, benchmark, axis, flagged.length]);
 
-  useEffect(() => {
-    if (skipScroll.current) {
-      skipScroll.current = false;
-      return;
-    }
-    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [benchmark, axis]);
-
   return (
     <section
-      ref={sectionRef}
       aria-label="Probe review"
       className="scroll-mt-6 rounded-2xl border border-[#d5e2ee] bg-white p-5"
     >
@@ -93,6 +90,44 @@ export function PromptInspector({ model, benchmark, axis, flagged, flaggedTotal 
             {model} · {benchmark} · {axis}. Highlighted text is the evidence for that judgment.
           </p>
         </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <label className="text-sm text-muted" htmlFor="probe-test">
+          Test
+        </label>
+        <select
+          id="probe-test"
+          className={pickerClass}
+          value={benchmark}
+          onChange={(event) => {
+            const test = event.target.value as BenchmarkName;
+            onPick(test, groups.find((group) => group.benchmark === test)?.axis ?? "");
+          }}
+        >
+          {TEST_ORDER.map((test) => (
+            <option key={test} value={test} disabled={totalOf(test) === 0 && test !== benchmark}>
+              {test} ({totalOf(test).toLocaleString("en-US")})
+            </option>
+          ))}
+        </select>
+        <label className="ml-2 text-sm text-muted" htmlFor="probe-class">
+          Class
+        </label>
+        <select
+          id="probe-class"
+          className={pickerClass}
+          value={axis}
+          disabled={classes.length === 0}
+          onChange={(event) => onPick(benchmark, event.target.value)}
+        >
+          {classes.some((group) => group.axis === axis) ? null : <option value={axis}>{axis || "—"} (0)</option>}
+          {classes.map((group) => (
+            <option key={group.axis} value={group.axis}>
+              {group.axis} ({group.total.toLocaleString("en-US")})
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
