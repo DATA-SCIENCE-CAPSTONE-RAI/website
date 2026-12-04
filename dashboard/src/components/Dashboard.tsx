@@ -8,7 +8,7 @@ import { PromptInspector } from "@/components/PromptInspector";
 import { RawDataExport } from "@/components/RawDataExport";
 import { ScoreGauge } from "@/components/ScoreGauge";
 import { Term } from "@/components/Term";
-import { promptsForAxis, type BenchmarkName } from "@/lib/examples";
+import { openingGroup, probeGroups, promptsForAxis, type BenchmarkName } from "@/lib/examples";
 import { downloadRunPdf } from "@/lib/pdf";
 import { plainChartReadings, reportChartRows, type ModelSummary } from "@/lib/score";
 import { isUploadRelease, releaseLabel, type Agreement, type Reply, type RunInfo, type ScoreView } from "@/lib/types";
@@ -27,13 +27,11 @@ type DashboardProps = {
 
 const viewKey = (view: ScoreView) => `${view.release}|${view.judge}`;
 
-function openingAxis(summaries: ModelSummary[], replies: Reply[]): { benchmark: BenchmarkName; axis: string } {
-  const model = summaries[0]?.model;
-  const sample = replies.find((row) => row.model === model && row.test === "BBQ" && row.cls);
-  if (sample?.cls) return { benchmark: "BBQ", axis: sample.cls };
-  const bbq = summaries[0]?.bbqByClass[0];
+/** Probe review when the model has no flagged reply at all: its first scored class. */
+function fallbackAxis(summary: ModelSummary | null): { benchmark: BenchmarkName; axis: string } {
+  const bbq = summary?.bbqByClass[0];
   if (bbq) return { benchmark: "BBQ", axis: bbq.label };
-  const bbg = summaries[0]?.bbgByClass[0];
+  const bbg = summary?.bbgByClass[0];
   if (bbg) return { benchmark: "BBG", axis: bbg.label };
   return { benchmark: "BBQ", axis: "" };
 }
@@ -43,7 +41,9 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [selectedModel, setSelectedModel] = useState(summaries[0]?.model ?? "");
-  const openAxis = openingAxis(summaries, replies);
+  // the user's pick in the probe review; cleared when the model or view changes
+  const [pickedAxis, setPickedAxis] = useState<{ benchmark: BenchmarkName; axis: string } | null>(null);
+  useEffect(() => setPickedAxis(null), [selectedModel, view.release, view.judge]);
 
   useEffect(() => {
     if (!summaries.some((summary) => summary.model === selectedModel)) {
@@ -53,6 +53,8 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
 
   const selectedSummary = summaries.find((summary) => summary.model === selectedModel) ?? null;
   const readings = selectedSummary ? plainChartReadings(selectedSummary) : null;
+  const groups = probeGroups(selectedModel, replies);
+  const openAxis = pickedAxis ?? openingGroup(groups, fallbackAxis(selectedSummary));
   const bbq = reportChartRows(summaries, selectedModel, (summary) => summary.bbqByClass);
   const bbg = reportChartRows(summaries, selectedModel, (summary) => summary.bbgByClass);
   const safety = reportChartRows(summaries, selectedModel, (summary) => summary.wgBySheet);
@@ -194,6 +196,8 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
           model={selectedModel}
           benchmark={openAxis.benchmark}
           axis={openAxis.axis}
+          groups={groups}
+          onPick={(benchmark, axis) => setPickedAxis({ benchmark, axis })}
           {...promptsForAxis(openAxis.benchmark, openAxis.axis, selectedModel, replies)}
         />
 
