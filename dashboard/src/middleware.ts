@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * SITE_PASSWORD set = every page asks for that password (HTTP basic auth); SITE_USERNAME set = the
  * user name must match too (unset = any user name).
- * For a hosted demo: the example replies include prompts from gated datasets, so the site must
- * not be open to anyone with the link. Unset (local use) = no password.
+ * Unset = no password (local use, and the hosted demo since 2026-12-08; DEPLOY.md). The example
+ * replies include prompts from gated datasets, so set it whenever the site should not be open.
  */
 
 function sameText(a: string, b: string): boolean {

@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
     "/api/export": ["./data/results.sqlite"],
     "/api/backend/[...path]": ["./data/backend-snapshot.json"],
   },
+  // Ask search engines and other crawlers not to index or follow anything, downloads included: the
+  // pages and the raw data export show evaluation prompts and model replies. With the robots meta
+  // tag (app/layout.tsx) and public/robots.txt. A request only: it does not stop anyone with the link.
+  async headers() {
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] }];
+  },
   webpack: (config, { isServer }) => {
     if (isServer) {
       config.externals = config.externals || [];
