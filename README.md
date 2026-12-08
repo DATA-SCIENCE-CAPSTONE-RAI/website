@@ -129,9 +129,9 @@ real runs need the model providers' API keys in the backend's `.env`; the websit
 
 ## Hosted demo
 
-A password-protected, read-only copy runs on Vercel. It shows a frozen copy of one set of results
-and every option on the Evaluation page, but cannot start a run and is not connected to a backend.
-See `dashboard/DEPLOY.md`.
+A read-only copy runs on Vercel, open to anyone with the link and marked not to be indexed by
+search engines. It shows a frozen copy of one set of results and every option on the Evaluation
+page, but cannot start a run and is not connected to a backend. See `dashboard/DEPLOY.md`.
 
 ## This repository is public
 
