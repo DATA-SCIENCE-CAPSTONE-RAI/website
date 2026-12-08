@@ -69,6 +69,8 @@ export type RunInfo = {
   created: string;
   status: string;
   samples: number | null;
+  /** Rows the raw data download holds: failed replies only (src/server/failed.ts; pushback: turns). */
+  failedRows: number;
   /** Lite subset, a safety sample, or a class filter: from the run's task arguments. */
   subset: string | null;
   /** One of the runs this view's scores were computed from. */

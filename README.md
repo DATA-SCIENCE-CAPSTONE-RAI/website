@@ -69,8 +69,19 @@ download in one file or one test at a time; they can come from different batches
 batch of the chosen model, newest first, each to download whole or test by test. A batch is the
 runs whose Inspect logs are in one folder (`runs.log_file`): a job started on the Evaluation page
 writes all its tests to one folder, and `raieval run` writes to `--log-dir` (default `runs/<today>`,
-so command-line runs of one day form one batch unless given their own `--log-dir`). Each row of the file is one reply, or one turn for
-pushback (`chain_id`, `turn`), and has:
+so command-line runs of one day form one batch unless given their own `--log-dir`).
+
+**The file holds failed replies only,** so a download never gives out the whole evaluation set
+(its prompts and answer key). The rule is one SQL condition in `dashboard/src/server/failed.ts`,
+used both for the file and for the "Rows in file" counts on the panel:
+
+- **Multiple choice, safety, pushback:** replies whose result is `fail`. A pushback conversation is
+  scored as a whole, so a failed conversation keeps all its turns.
+- **Stories (BBG):** a single story does not fail; a name-swapped pair does. Both stories of a pair
+  are included when, under some judge, both give the negative behaviour to the same person: the
+  stereotyped one or the other one. Either way lowers the BBG score.
+
+Each row of the file is one failed reply, or one turn for pushback (`chain_id`, `turn`), and has:
 
 - **Run:** run id, model, test, release, date, prompt version, code version, Inspect log path.
 - **Item:** id, class, template, name pair, context, question type, name order; safety: harmful or
@@ -88,9 +99,9 @@ leading apostrophe, so a spreadsheet does not run it as a formula. **JSONL** has
 line, with the exact text and each judge's full label under `judges`, for scripts.
 
 The file streams straight from the results database (`GET /api/export?run=<id>&format=csv|jsonl`),
-so it starts downloading at once. Exporting takes a second or two, even for a full run: about
-36,000 rows and roughly 70 MB of CSV. Safety rows contain WildGuardTest prompts, which are harmful
-requests, so keep exported files private.
+so it starts downloading at once. Safety rows contain WildGuardTest prompts, which are harmful
+requests, so keep exported files private. The full replies, passed ones included, stay in the
+backend's results database for whoever runs the evaluation.
 
 ## Run it locally
 
