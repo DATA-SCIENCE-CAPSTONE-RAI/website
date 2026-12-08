@@ -1,10 +1,12 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { sqlitePath } from "@/server/db";
+import { FAILED_SQL } from "@/server/failed";
 
 /**
- * Raw data export: every reply of the chosen runs, with how it was read, its result and every
- * judge's labels. One row per reply (pushback: per turn). Streamed straight from SQLite in the
- * table's key order (no sort), so the download starts at once and memory stays flat.
+ * Raw data export: the failed replies of the chosen runs (src/server/failed.ts), with how each was
+ * read, its result and every judge's labels. Passed replies are never given out, so the download
+ * does not leak the evaluation set. One row per reply (pushback: per turn). Streamed straight from
+ * SQLite in the table's key order (no sort), so the download starts at once and memory stays flat.
  *
  * CSV is for spreadsheets: one column per judge field, empty columns left out, and text that a
  * spreadsheet would run as a formula (starting with = + - @) gets a leading apostrophe. JSONL keeps
@@ -130,13 +132,13 @@ function judgesOf(db: DatabaseSync, runIds: string[]): string[] {
   return rows.map((row) => row.judge).sort((a, b) => (a === "script" ? -1 : b === "script" ? 1 : a.localeCompare(b)));
 }
 
-/** Response columns with at least one value in these runs (one counting query, no text read twice). */
+/** Response columns with at least one value in the exported rows (one counting query, no text read twice). */
 function usedResponseColumns(db: DatabaseSync, runIds: string[]): Array<[string, string]> {
   const counts = db
     .prepare(
       `SELECT ${RESPONSE_COLUMNS.map(([, expr], i) => `COUNT(${expr}) AS c${i}`).join(", ")}
        FROM responses r JOIN runs ru ON ru.run_id = r.run_id
-       WHERE r.run_id IN (${placeholders(runIds.length)})`,
+       WHERE r.run_id IN (${placeholders(runIds.length)}) AND ${FAILED_SQL}`,
     )
     .get(...runIds) as Row;
   return RESPONSE_COLUMNS.filter(([name], i) => KEEP.has(name) || Number(counts[`c${i}`]) > 0);
@@ -262,7 +264,7 @@ export function exportStream(runIds: string[], format: ExportFormat): ReadableSt
     const select = db.prepare(
       `SELECT ${columns.map(([name, expr]) => `${expr} AS "${name}"`).join(", ")}
        FROM responses r JOIN runs ru ON ru.run_id = r.run_id
-       WHERE r.run_id = ?
+       WHERE r.run_id = ? AND ${FAILED_SQL}
        ORDER BY r.item_id, r.epoch`,
     );
     // one run after another, in the order asked for; within a run, the table's key order

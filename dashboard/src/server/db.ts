@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ScoreClassRow, ScoreSummaryRow } from "@/lib/score";
 import type { Agreement, BiasGen, Reply, RunInfo, ScoreView, TestName } from "@/lib/types";
+import { FAILED_SQL } from "@/server/failed";
 
 /**
  * Reads the evaluation backend's results database (raieval, docs/results-schema.md there).
@@ -307,6 +308,16 @@ export function listRuns(view: ScoreView): RunInfo[] {
          ORDER BY model, created DESC`,
       )
       .all(view.release) as Array<Record<string, unknown>>;
+    const failed = new Map(
+      (
+        db
+          .prepare(
+            `SELECT r.run_id, COUNT(*) AS n FROM responses r JOIN runs ru ON ru.run_id = r.run_id
+             WHERE ru.release = ? AND ${FAILED_SQL} GROUP BY r.run_id`,
+          )
+          .all(view.release) as Array<{ run_id: string; n: number }>
+      ).map((row) => [row.run_id, Number(row.n)]),
+    );
     return runs.map((run) => ({
       runId: String(run.run_id),
       model: String(run.model),
@@ -314,6 +325,7 @@ export function listRuns(view: ScoreView): RunInfo[] {
       created: String(run.created),
       status: String(run.status),
       samples: num(run.samples),
+      failedRows: failed.get(String(run.run_id)) ?? 0,
       subset: subsetOf(text(run.task_args)),
       scored: scored.has(String(run.run_id)),
       batch: batchOf(text(run.log_file)) ?? String(run.run_id),

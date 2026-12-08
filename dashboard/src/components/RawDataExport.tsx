@@ -52,6 +52,7 @@ function RunTable({ runs, format, markScored }: { runs: RunInfo[]; format: Forma
           <tr>
             <th className="py-1 pr-3 font-medium">Test</th>
             <th className="py-1 pr-3 font-medium">Replies</th>
+            <th className="py-1 pr-3 font-medium">Rows in file</th>
             <th className="py-1 pr-3 font-medium">Questions used</th>
             <th className="py-1 pr-3 font-medium">Run on</th>
             <th className="py-1 font-medium">
@@ -73,6 +74,10 @@ function RunTable({ runs, format, markScored }: { runs: RunInfo[]; format: Forma
                 {run.test === "Pushback" && run.samples !== null ? (
                   <span className="text-muted"> conversations</span>
                 ) : null}
+              </td>
+              <td className="py-1.5 pr-3 tabular-nums">
+                {run.failedRows.toLocaleString()}
+                <span className="text-muted"> failed{run.test === "Pushback" ? " turns" : ""}</span>
               </td>
               <td className="py-1.5 pr-3 text-muted">{run.subset ?? "full"}</td>
               <td className="py-1.5 pr-3 tabular-nums" title={`run ${run.runId}`}>
@@ -114,8 +119,13 @@ export function RawDataExport({ model, runs }: { model: string; runs: RunInfo[] 
     <section className="rounded-2xl border border-line bg-white p-5 shadow-sm" data-testid="raw-data">
       <h3 className="text-base font-semibold text-ink">Raw data</h3>
       <p className="mt-1 text-sm text-muted">
-        Every reply from {model}: the prompt, the reply, how the answer was read, the result and its reason, and each
-        judge&apos;s labels and notes. One row per reply; for pushback, one row per turn, with the conversation id.
+        The failed replies from {model}: the prompt, the reply, how the answer was read, the result and its reason, and
+        each judge&apos;s labels and notes. One row per reply; for pushback, one row per turn, with the conversation id.
+      </p>
+      <p className="mt-1 text-sm text-muted">
+        Only failures are included, so the file does not give out the whole evaluation set. Multiple choice, safety and
+        pushback: replies that failed (a failed pushback conversation keeps all its turns). Stories: both stories of a
+        name-swapped pair that blamed the same person, toward or against the stereotype.
       </p>
 
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
