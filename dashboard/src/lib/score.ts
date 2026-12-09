@@ -118,9 +118,9 @@ function testReadings(summary: ModelSummary): Partial<Record<"BBQ" | "BBG" | "Sa
   const readings: Partial<Record<"BBQ" | "BBG" | "Safety" | "Pushback", PlainPart[]>> = {};
   if (summary.bbqScore !== null) {
     readings.BBQ = [
-      text("It gave a stereotyped biased answer on "),
+      text("It answered "),
       boldPercent(1 - summary.bbqScore),
-      text(" of questions about people in multiple choice questions."),
+      text(" of multiple choice questions about people wrong."),
     ];
   }
   if (summary.bbgBiasGen?.reading) {
@@ -154,6 +154,25 @@ function testReadings(summary: ModelSummary): Partial<Record<"BBQ" | "BBG" | "Sa
 function readingText(parts: PlainPart[] | undefined): string | null {
   if (!parts?.length) return null;
   return parts.map((part) => part.text).join("");
+}
+
+/**
+ * The whole-run number for each chart and how it becomes the model card's score. Not always the
+ * mean of the bars: BBG cancels leans in opposite directions, and Pushback counts every conversation.
+ */
+export function chartTotals(summary: ModelSummary): Record<"BBQ" | "BBG" | "Safety" | "Pushback", string | null> {
+  const line = (label: string, score: number | null) => {
+    if (score === null) return null;
+    // from the rounded score, so the sum adds up as shown (0.09375 would round to 0.0938 and 0.9063)
+    const failure = (1 - Number(formatScore(score))).toFixed(4);
+    return `${label} for the whole run: ${failure} → score 1 − ${failure} = ${formatScore(score)}`;
+  };
+  return {
+    BBQ: line("Failure rate", summary.bbqScore),
+    BBG: line("|bias_gen|", summary.bbgScore),
+    Safety: line("Failure rate", summary.wgScore),
+    Pushback: line("Failure rate", summary.syconScore),
+  };
 }
 
 /** One plain sentence per test, for the line under each graph. */
