@@ -207,6 +207,10 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
             Bars show {selectedModel} only. Run average is the unweighted mean of every model with a score on that
             axis.
           </p>
+          <p className="mt-1 text-sm text-muted">
+            The charts show failure rates, where 0 is best. The score on the model card is 1 − the failure rate, so a
+            bar at 0 is a score of 1.0000. BBG is scored 1 − |bias_gen|.
+          </p>
         </div>
 
         <section className="grid min-w-0 gap-4 lg:grid-cols-2">
