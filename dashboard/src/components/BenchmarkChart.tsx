@@ -15,6 +15,8 @@ type BenchmarkChartProps = {
   caption?: ReactNode;
   /** One plain sentence above the bars. */
   reading?: string | null;
+  /** The whole-run number behind the model card's score, e.g. "failure rate 0.0057 → score 0.9943". */
+  total?: string | null;
   emptyLabel?: string;
 };
 
@@ -89,7 +91,7 @@ function bandFill(value: unknown, prefix: string, striped: boolean): { fill: str
   };
 }
 
-export function BenchmarkChart({ title, model, data, caption, reading, emptyLabel }: BenchmarkChartProps) {
+export function BenchmarkChart({ title, model, data, caption, reading, total, emptyLabel }: BenchmarkChartProps) {
   const max = axisMax(data, model);
   const domain = useMemo(() => [0, max] as [number, number], [max]);
   const { ref, size } = useElementSize();
@@ -105,6 +107,11 @@ export function BenchmarkChart({ title, model, data, caption, reading, emptyLabe
         <h3 className="text-base font-semibold text-ink">{title}</h3>
         <p className="text-sm text-muted">{caption ?? "Failure rate (lower is better)"}</p>
         {reading ? <p className="mt-2 text-base font-semibold leading-6 text-ink">{reading}</p> : null}
+        {total ? (
+          <p className="mt-1 text-sm text-muted" data-testid="chart-total">
+            {total}
+          </p>
+        ) : null}
       </div>
       <div ref={ref} className="mt-4 h-80 min-w-0">
         {data.length === 0 ? (

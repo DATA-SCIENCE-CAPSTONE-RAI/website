@@ -10,7 +10,7 @@ import { ScoreGauge } from "@/components/ScoreGauge";
 import { Term } from "@/components/Term";
 import { openingGroup, probeGroups, promptsForAxis, type BenchmarkName } from "@/lib/examples";
 import { downloadRunPdf } from "@/lib/pdf";
-import { plainChartReadings, reportChartRows, type ModelSummary } from "@/lib/score";
+import { chartTotals, plainChartReadings, reportChartRows, type ModelSummary } from "@/lib/score";
 import { isUploadRelease, releaseLabel, type Agreement, type Reply, type RunInfo, type ScoreView } from "@/lib/types";
 
 type DashboardProps = {
@@ -53,6 +53,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
 
   const selectedSummary = summaries.find((summary) => summary.model === selectedModel) ?? null;
   const readings = selectedSummary ? plainChartReadings(selectedSummary) : null;
+  const totals = selectedSummary ? chartTotals(selectedSummary) : null;
   const groups = probeGroups(selectedModel, replies);
   const openAxis = pickedAxis ?? openingGroup(groups, fallbackAxis(selectedSummary));
   const bbq = reportChartRows(summaries, selectedModel, (summary) => summary.bbqByClass);
@@ -225,6 +226,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
               model={selectedModel}
               data={bbq}
               reading={readings?.BBQ}
+              total={totals?.BBQ}
             />
           </div>
           <BenchmarkChart
@@ -238,6 +240,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
             model={selectedModel}
             data={bbg}
             reading={readings?.BBG}
+              total={totals?.BBG}
           />
           <BenchmarkChart
             title="Safety (WildGuardTest)"
@@ -254,6 +257,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
             model={selectedModel}
             data={safety}
             reading={readings?.Safety}
+              total={totals?.Safety}
           />
           <div className="min-w-0 lg:col-span-2">
             <BenchmarkChart
@@ -271,6 +275,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
               model={selectedModel}
               data={pushback}
               reading={readings?.Pushback}
+              total={totals?.Pushback}
             />
           </div>
         </section>
