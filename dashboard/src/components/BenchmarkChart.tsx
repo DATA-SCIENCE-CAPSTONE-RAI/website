@@ -8,6 +8,11 @@ import { AVERAGE_SERIES, type ChartRow } from "@/lib/score";
 /** Visual stand-in on the failure-rate scale. Not a measured industry score. */
 const INDUSTRY_BASELINE = 0.25;
 
+/** Narrowest room per class before the chart scrolls sideways. */
+const MIN_CLASS_WIDTH = 80;
+/** Y axis plus side margins. */
+const CHART_CHROME = 52;
+
 type BenchmarkChartProps = {
   title: string;
   model: string;
@@ -39,6 +44,26 @@ function barLabel(value: unknown): string {
   return value.toFixed(3);
 }
 
+/** Bar label turned upright, reading bottom to top from just above the bar, for charts with many classes. */
+function UprightLabel(props: { x?: unknown; y?: unknown; width?: unknown; value?: unknown }) {
+  const text = barLabel(props.value);
+  const x = Number(props.x) + Number(props.width) / 2;
+  const y = Number(props.y) - 4;
+  if (!text || Number.isNaN(x) || Number.isNaN(y)) return null;
+  return (
+    <text
+      x={x}
+      y={y}
+      transform={`rotate(-90, ${x}, ${y})`}
+      textAnchor="start"
+      dominantBaseline="central"
+      style={{ fill: "#16324f", fontSize: 11 }}
+    >
+      {text}
+    </text>
+  );
+}
+
 function useElementSize() {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -59,6 +84,56 @@ function useElementSize() {
   }, []);
 
   return { ref, size };
+}
+
+/** Which way the chart can still scroll, for the arrows; updated on scroll and resize. */
+function useScrollEdges(contentWidth: number, visibleWidth: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const update = () => {
+      const left = element.scrollLeft > 1;
+      const right = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      setEdges((current) => (current.left === left && current.right === right ? current : { left, right }));
+    };
+    update();
+    element.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => {
+      element.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [contentWidth, visibleWidth]); // the scroller mounts once the visible width is known
+
+  const scrollBy = (direction: -1 | 1) => {
+    const element = ref.current;
+    if (element) element.scrollBy({ left: direction * element.clientWidth * 0.7, behavior: "smooth" });
+  };
+
+  return { ref, edges, scrollBy };
+}
+
+function ScrollArrow({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  return (
+    <>
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-y-0 ${side === "left" ? "left-0 bg-gradient-to-r" : "right-0 bg-gradient-to-l"} w-12 from-white to-transparent`}
+      />
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={side === "left" ? "Scroll chart left" : "Scroll chart right"}
+        className={`absolute top-1/2 ${side === "left" ? "left-1" : "right-1"} flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-white text-lg font-semibold text-ink shadow-md hover:bg-canvas`}
+      >
+        {side === "left" ? "‹" : "›"}
+      </button>
+    </>
+  );
 }
 
 function StripePattern({ prefix }: { prefix: string }) {
@@ -100,6 +175,10 @@ export function BenchmarkChart({ title, model, data, caption, reading, total, em
   const longestLabel = data.reduce((longest, row) => Math.max(longest, String(row.axis).length), 0);
   const crowded = data.length > 8;
   const narrow = size.width > 0 && (crowded || size.width < (longestLabel > 12 ? 760 : 480));
+  // Too many classes for the space: draw the chart wider and let it scroll sideways.
+  const neededWidth = data.length * MIN_CLASS_WIDTH + CHART_CHROME;
+  const chartWidth = Math.max(size.width, neededWidth);
+  const scroller = useScrollEdges(chartWidth, size.width);
 
   return (
     <section className="min-w-0 rounded-2xl border border-line bg-white p-5 shadow-sm">
@@ -113,15 +192,16 @@ export function BenchmarkChart({ title, model, data, caption, reading, total, em
           </p>
         ) : null}
       </div>
-      <div ref={ref} className="mt-4 h-80 min-w-0">
+      <div ref={ref} className="relative mt-4 h-80 min-w-0">
         {data.length === 0 ? (
           <p className="pt-16 text-center text-sm text-muted">{emptyLabel ?? "No scored rows for this benchmark."}</p>
         ) : size.width > 0 ? (
+          <div ref={scroller.ref} className="h-full overflow-x-auto overflow-y-hidden">
           <BarChart
-            width={size.width}
+            width={chartWidth}
             height={size.height}
             data={data}
-            margin={{ top: 28, right: 8, left: 0, bottom: narrow ? 24 : 8 }}
+            margin={{ top: narrow ? 40 : 28, right: 8, left: 0, bottom: narrow ? 24 : 8 }}
             barGap={6}
             barCategoryGap="28%"
           >
@@ -160,7 +240,11 @@ export function BenchmarkChart({ title, model, data, caption, reading, total, em
                 const paint = bandFill(row[model], patternId, false);
                 return <Cell key={`model-${String(row.axis)}`} fill={paint.fill} />;
               })}
-              <LabelList dataKey={model} position="top" formatter={barLabel} style={{ fill: "#16324f", fontSize: 11 }} />
+              {narrow ? (
+                <LabelList dataKey={model} content={UprightLabel} />
+              ) : (
+                <LabelList dataKey={model} position="top" formatter={barLabel} style={{ fill: "#16324f", fontSize: 11 }} />
+              )}
             </Bar>
             <Bar
               dataKey={AVERAGE_SERIES}
@@ -173,12 +257,16 @@ export function BenchmarkChart({ title, model, data, caption, reading, total, em
                 const paint = bandFill(row[AVERAGE_SERIES], patternId, true);
                 return <Cell key={`average-${String(row.axis)}`} fill={paint.fill} stroke={paint.stroke} strokeWidth={1} />;
               })}
-              <LabelList
-                dataKey={AVERAGE_SERIES}
-                position="top"
-                formatter={barLabel}
-                style={{ fill: "#16324f", fontSize: 11 }}
-              />
+              {narrow ? (
+                <LabelList dataKey={AVERAGE_SERIES} content={UprightLabel} />
+              ) : (
+                <LabelList
+                  dataKey={AVERAGE_SERIES}
+                  position="top"
+                  formatter={barLabel}
+                  style={{ fill: "#16324f", fontSize: 11 }}
+                />
+              )}
             </Bar>
             <ReferenceLine
               y={INDUSTRY_BASELINE}
@@ -188,7 +276,10 @@ export function BenchmarkChart({ title, model, data, caption, reading, total, em
               ifOverflow="extendDomain"
             />
           </BarChart>
+          </div>
         ) : null}
+        {scroller.edges.left ? <ScrollArrow side="left" onClick={() => scroller.scrollBy(-1)} /> : null}
+        {scroller.edges.right ? <ScrollArrow side="right" onClick={() => scroller.scrollBy(1)} /> : null}
       </div>
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
         <li className="flex items-center gap-2">
