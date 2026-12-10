@@ -59,6 +59,8 @@ export type Reply = {
   notes: string | null;
   /** How many failed replies share this one's model, test and class (only some are sent). */
   groupTotal: number;
+  /** Stories (BBG): how many of the group's leaning pairs lean by half. */
+  groupHalf: number;
 };
 
 /** A model run of the shown release, for the raw data download (src/server/export.ts). */

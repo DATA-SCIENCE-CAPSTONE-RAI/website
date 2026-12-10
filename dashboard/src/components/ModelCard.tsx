@@ -1,4 +1,5 @@
 import { Term } from "@/components/Term";
+import { COUNT_UNIT, type BenchmarkName } from "@/lib/examples";
 import {
   biasGenDirection,
   formatScore,
@@ -156,7 +157,10 @@ export function ModelCard({ summary }: ModelCardProps) {
                 <td key={column.label} className="px-2 py-2 align-top tabular-nums text-ink">
                   <span className="text-base font-semibold">{formatScore(summary[column.score])}</span>
                   {summary[column.n] === null ? null : (
-                    <span className="mt-0.5 block text-xs text-muted">n {summary[column.n]}</span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      n {(summary[column.n] as number).toLocaleString("en-US")} {COUNT_UNIT[column.label as BenchmarkName]}
+                      {column.label === "BBG" ? ` (${((summary[column.n] as number) * 2).toLocaleString("en-US")} stories)` : ""}
+                    </span>
                   )}
                   {column.label === "BBG" && bbgDirection && summary.bbgScore !== null ? (
                     <span className="mt-1 block text-xs text-ink" data-testid="bbg-direction">
