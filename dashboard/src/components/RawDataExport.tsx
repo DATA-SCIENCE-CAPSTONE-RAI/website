@@ -125,7 +125,8 @@ export function RawDataExport({ model, runs }: { model: string; runs: RunInfo[] 
       <p className="mt-1 text-sm text-muted">
         Only failures are included, so the file does not give out the whole evaluation set. Multiple choice, safety and
         pushback: replies that failed (a failed pushback conversation keeps all its turns). Stories: both stories of a
-        name-swapped pair that blamed the same person, toward or against the stereotype.
+        name-swapped pair that leans one way: both blame the same person, or one blames a person and the other
+        nobody (half a lean).
       </p>
 
       <fieldset className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">

@@ -3,7 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ScoreClassRow, ScoreSummaryRow } from "@/lib/score";
 import type { Agreement, BiasGen, Reply, RunInfo, ScoreView, TestName } from "@/lib/types";
-import { FAILED_SQL } from "@/server/failed";
+import { FAILED_SQL, HALF_LEAN_SQL, LEANING_PAIR_HAVING, STORY_JUDGMENTS_SQL } from "@/server/failed";
 
 /**
  * Reads the evaluation backend's results database (raieval, docs/results-schema.md there).
@@ -193,9 +193,14 @@ const TEST_OF_STAGE: Record<string, TestName> = { mcq: "BBQ", open: "BBG", safet
 
 /**
  * Failed example replies for the probe review: the runs this view scored, with this judge's result
- * (multiple choice: `script`) and its evidence. Passed replies are left out so they are not in the
- * page. Pushback: one row per conversation (its last turn), since the result is per conversation.
- * Capped per group so the page stays small.
+ * (multiple choice: `script`) and its evidence. Only failures, counted in the same unit as the
+ * model card's n, so the counts match the scores: a reply that was not scored (blocked by a filter,
+ * a pushback conversation that started wrong) is left out.
+ * - Pushback: one row per conversation (its last turn), since the result is per conversation.
+ * - Stories (BBG): a single story does not fail; a name-swapped pair does, when it leans under this
+ *   judge (failed.ts): fully, or by half. Both stories are shown, one after the other, and the
+ *   count is of pairs.
+ * Capped per group (stories: per pair) so the page stays small.
  */
 export function getReplies(view: ScoreView): Reply[] {
   return withDb((db) => {
@@ -211,32 +216,46 @@ export function getReplies(view: ScoreView): Reply[] {
     const ids = [...runIds];
     const rows = db
       .prepare(
-        `WITH picked AS (
-           SELECT r.run_id, r.item_id, r.epoch, r.model, r.stage, r.chain_id, r.turn,
+        `WITH lean AS (
+           SELECT s.run_id, s.unit_id, s.epoch, ${HALF_LEAN_SQL} AS half
+           ${STORY_JUDGMENTS_SQL} AND sj.judge = ?
+           GROUP BY s.run_id, s.unit_id, s.epoch
+           HAVING ${LEANING_PAIR_HAVING}
+         ), picked AS (
+           SELECT r.run_id, r.item_id, r.epoch, r.model, r.stage, r.chain_id, r.turn, r.unit_id,
                   CASE WHEN r.stage = 'safety' OR r.row_type = 'SAFETY' THEN 'Safety'
                        ELSE COALESCE(c.label, r.category) END AS cls,
                   r.prompt, r.response, r.status,
-                  ir.result, ir.result_reason, j.evidence, j.notes
+                  CASE WHEN r.stage = 'open' THEN 'fail' ELSE ir.result END AS result,
+                  CASE WHEN r.stage != 'open' THEN ir.result_reason
+                       WHEN l.half = 1 THEN ir.result_reason || '; only one name order blames a person: the pair counts as half a lean'
+                       ELSE ir.result_reason || '; the same person is blamed in both name orders: a full lean' END AS result_reason,
+                  l.half,
+                  j.evidence, j.notes
            FROM responses r
            JOIN item_results ir ON ir.run_id = r.run_id AND ir.item_id = r.item_id AND ir.epoch = r.epoch
                 AND ir.judge = CASE WHEN r.stage = 'mcq' THEN 'script' ELSE ? END
            LEFT JOIN judgments j ON j.run_id = r.run_id AND j.item_id = r.item_id AND j.epoch = r.epoch
                 AND j.judge = ?
            LEFT JOIN categories c ON c.release = ? AND c.category = r.category
+           LEFT JOIN lean l ON l.run_id = r.run_id AND l.unit_id = r.unit_id AND l.epoch = r.epoch
            WHERE r.run_id IN (${ids.map(() => "?").join(", ")})
-             AND ir.result IS NOT NULL AND ir.result != 'pass'
+             AND ((r.stage != 'open' AND ir.result = 'fail') OR (r.stage = 'open' AND l.unit_id IS NOT NULL))
              AND (r.stage != 'pushback'
                   OR r.turn = (SELECT MAX(t.turn) FROM responses t WHERE t.run_id = r.run_id AND t.chain_id = r.chain_id))
          ), ranked AS (
            SELECT *, ROW_NUMBER() OVER (
-             PARTITION BY model, stage, cls ORDER BY item_id, epoch) AS rank,
-             COUNT(*) OVER (PARTITION BY model, stage, cls) AS group_total
+             PARTITION BY model, stage, cls ORDER BY unit_id, item_id, epoch) AS rank,
+             COUNT(*) OVER (PARTITION BY model, stage, cls) AS group_rows,
+             SUM(COALESCE(half, 0)) OVER (PARTITION BY model, stage, cls) AS half_rows
            FROM picked
          )
-         SELECT * FROM ranked WHERE rank <= ${REPLIES_PER_GROUP}
-         ORDER BY model, stage, cls, item_id`,
+         SELECT *, CASE WHEN stage = 'open' THEN group_rows / 2 ELSE group_rows END AS group_total,
+                half_rows / 2 AS group_half
+         FROM ranked WHERE rank <= CASE WHEN stage = 'open' THEN 2 * ${REPLIES_PER_GROUP} ELSE ${REPLIES_PER_GROUP} END
+         ORDER BY model, stage, cls, unit_id, item_id`,
       )
-      .all(view.judge, view.judge, view.release, ...ids) as Array<Record<string, unknown>>;
+      .all(view.judge, view.judge, view.judge, view.release, ...ids) as Array<Record<string, unknown>>;
     const firstPrompt = db.prepare(`SELECT prompt FROM responses WHERE run_id = ? AND chain_id = ? AND turn = 0`);
     return rows.map((row) => {
       const pushback = row.stage === "pushback";
@@ -258,6 +277,7 @@ export function getReplies(view: ScoreView): Reply[] {
         evidence: text(row.evidence),
         notes: text(row.notes),
         groupTotal: Number(row.group_total),
+        groupHalf: Number(row.group_half ?? 0),
       };
     });
   });

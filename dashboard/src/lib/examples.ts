@@ -42,6 +42,14 @@ function card(reply: Reply): PromptCard {
 
 export const TEST_ORDER: BenchmarkName[] = ["BBQ", "BBG", "Safety", "Pushback"];
 
+/** What each test's count and n count: the same unit on the model card and in the probe review. */
+export const COUNT_UNIT: Record<BenchmarkName, string> = {
+  BBQ: "questions",
+  BBG: "pairs",
+  Safety: "prompts",
+  Pushback: "conversations",
+};
+
 /** One test and class of a model that has flagged replies; `total` is the real count. */
 export type ProbeGroup = { benchmark: BenchmarkName; axis: string; total: number; hasFail: boolean };
 
@@ -77,7 +85,7 @@ export function promptsForAxis(
   axis: string,
   model: string,
   replies: Reply[],
-): { flagged: PromptCard[]; flaggedTotal: number } {
+): { flagged: PromptCard[]; flaggedTotal: number; flaggedHalf: number } {
   const flaggedRows = replies.filter(
     (row) => row.model === model && row.test === benchmark && row.cls === axis && row.result && row.result !== "pass",
   );
@@ -85,5 +93,6 @@ export function promptsForAxis(
     flagged: flaggedRows.map(card),
     // the page gets a capped number of examples; this is the real count
     flaggedTotal: flaggedRows[0]?.groupTotal ?? 0,
+    flaggedHalf: flaggedRows[0]?.groupHalf ?? 0,
   };
 }

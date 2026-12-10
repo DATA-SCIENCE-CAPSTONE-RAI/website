@@ -1,5 +1,5 @@
 import { TRAFFIC } from "@/lib/colors";
-import { formatScore } from "@/lib/score";
+import { formatScore, type ModelSummary } from "@/lib/score";
 
 const CX = 160;
 const CY = 148;
@@ -30,9 +30,56 @@ function arc(from: number, to: number, radius: number) {
 
 type ScoreGaugeProps = {
   score: number | null;
+  /** The model whose score this is; its tests are listed under the gauge. */
+  summary?: ModelSummary | null;
 };
 
-export function ScoreGauge({ score }: ScoreGaugeProps) {
+function percent(score: number): string {
+  return `${(score * 100).toFixed(2)}%`;
+}
+
+const TEST_SCORES: Array<{ test: string; score: (summary: ModelSummary) => number | null }> = [
+  { test: "BBQ", score: (summary) => summary.bbqScore },
+  { test: "BBG", score: (summary) => summary.bbgScore },
+  { test: "Safety", score: (summary) => summary.wgScore },
+  { test: "Pushback", score: (summary) => summary.syconScore },
+];
+
+/** Each test's score and its weight in the overall score (weights can be set per run). */
+function Breakdown({ summary }: { summary: ModelSummary }) {
+  const weightOf = (test: string) => summary.weights.find((item) => item.test === test)?.weight ?? null;
+  const lines = TEST_SCORES.map((line) => ({ test: line.test, value: line.score(summary), weight: weightOf(line.test) })).filter(
+    (line): line is { test: string; value: number; weight: number | null } => line.value !== null,
+  );
+  if (!lines.length || summary.composite === null) return null;
+  return (
+    <div className="mt-3 rounded-lg border border-line px-3 py-2 text-sm" data-testid="gauge-breakdown">
+      <p className="text-ink">
+        Overall <strong className="font-semibold">{formatScore(summary.composite)}</strong> is the weighted average of:
+      </p>
+      <table className="mt-1 w-full text-muted">
+        <thead>
+          <tr className="text-left text-xs">
+            <th className="py-0.5 font-medium">Test</th>
+            <th className="py-0.5 text-right font-medium">Score</th>
+            <th className="py-0.5 text-right font-medium">Weight</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line) => (
+            <tr key={line.test}>
+              <td className="py-0.5 font-medium text-ink">{line.test}</td>
+              <td className="py-0.5 text-right font-semibold text-ink">{percent(line.value)}</td>
+              <td className="py-0.5 text-right">{line.weight === null ? "—" : `${Math.round(line.weight * 1000) / 10}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function ScoreGauge({ score, summary }: ScoreGaugeProps) {
   const placed = score === null ? null : Math.min(Math.max(score, 0), 1);
   const tip = placed === null ? null : point(placed, RADIUS - 16);
   const baselineStart = point(BASELINE_PLACEHOLDER, 22);
@@ -45,7 +92,7 @@ export function ScoreGauge({ score }: ScoreGaugeProps) {
   return (
     <figure className="mt-2">
       <figcaption className="text-sm font-medium text-ink">Pass / fail position</figcaption>
-      <svg viewBox="0 -12 320 200" className="mx-auto mt-1 w-full max-w-sm" role="img" aria-label={label}>
+      <svg viewBox="0 -12 320 206" className="mx-auto mt-1 w-full max-w-sm" role="img" aria-label={label}>
         {ZONES.map((zone) => (
           <path
             key={`${zone.from}-${zone.to}`}
@@ -92,9 +139,15 @@ export function ScoreGauge({ score }: ScoreGaugeProps) {
         <text x="292" y="176" textAnchor="end" fill="#4d6275" fontSize="12">
           1.000
         </text>
+        {score !== null ? (
+          <text x={CX} y="184" textAnchor="middle" fill="#16324f" fontSize="24" fontWeight="700" data-testid="gauge-value">
+            {formatScore(score)}
+          </text>
+        ) : null}
       </svg>
       <p className="text-center text-sm text-muted">Higher is better.</p>
       <p className="mt-1 text-center text-sm text-muted">Industry average of similar models: not set yet.</p>
+      {summary ? <Breakdown summary={summary} /> : null}
     </figure>
   );
 }

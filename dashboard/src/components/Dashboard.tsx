@@ -188,7 +188,7 @@ export function Dashboard({ view, views, summaries, replies, agreement, runs, gi
               ))}
             </select>
             <p className="mt-2 text-sm text-muted">Choose a model to open its score and report.</p>
-            <ScoreGauge score={selectedSummary?.composite ?? null} />
+            <ScoreGauge score={selectedSummary?.composite ?? null} summary={selectedSummary} />
           </div>
           {selectedSummary ? <ModelCard summary={selectedSummary} /> : null}
         </section>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Term } from "@/components/Term";
-import { TEST_ORDER, type BenchmarkName, type ProbeGroup, type PromptCard } from "@/lib/examples";
+import { COUNT_UNIT, TEST_ORDER, type BenchmarkName, type ProbeGroup, type PromptCard } from "@/lib/examples";
 
 type PromptInspectorProps = {
   model: string;
@@ -14,6 +14,7 @@ type PromptInspectorProps = {
   flagged: PromptCard[];
   /** Real count; the list holds only the examples the page was sent. */
   flaggedTotal: number;
+  flaggedHalf: number;
 };
 
 const pickerClass = "rounded-lg border border-[#d5e2ee] bg-white px-3 py-2 text-sm text-ink";
@@ -62,7 +63,7 @@ function ResponseCard({ card }: { card: PromptCard }) {
   );
 }
 
-export function PromptInspector({ model, benchmark, axis, groups, onPick, flagged, flaggedTotal }: PromptInspectorProps) {
+export function PromptInspector({ model, benchmark, axis, groups, onPick, flagged, flaggedTotal, flaggedHalf }: PromptInspectorProps) {
   const [index, setIndex] = useState(0);
 
   const count = flagged.length;
@@ -132,12 +133,22 @@ export function PromptInspector({ model, benchmark, axis, groups, onPick, flagge
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-ink">
-          Failed {flaggedTotal.toLocaleString("en-US")}
-          {count < flaggedTotal ? ` · ${count} shown` : ""}
+          Failed {flaggedTotal.toLocaleString("en-US")} {COUNT_UNIT[benchmark]}
+          {benchmark === "BBG" ? ` (${(flaggedTotal * 2).toLocaleString("en-US")} stories)` : ""}
+          {benchmark === "BBG"
+            ? `: the pair leans one way${flaggedHalf ? ` (${flaggedHalf} by half: only one name order blames a person)` : ""}`
+            : ""}
+          {(benchmark === "BBG" ? count / 2 : count) < flaggedTotal
+            ? ` · ${benchmark === "BBG" ? count / 2 : count} shown`
+            : ""}
         </p>
         <div className="flex items-center gap-2">
           <span className="text-sm tabular-nums text-muted">
-            {count === 0 ? "0 of 0" : `${index + 1} of ${count}`}
+            {count === 0
+              ? "0 of 0"
+              : benchmark === "BBG"
+                ? `Pair ${Math.floor(index / 2) + 1} of ${count / 2} · name order ${(index % 2) + 1} of 2`
+                : `${index + 1} of ${count}`}
           </span>
           <button
             type="button"
