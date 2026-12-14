@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { GlossarySearch } from "@/components/GlossarySearch";
-import { MethodologyToc } from "@/components/MethodologyToc";
+import { MethodologyMobileToc, MethodologyToc } from "@/components/MethodologyToc";
 import { Term } from "@/components/Term";
 import { DOCS_URL, SECTIONS, type SectionId } from "@/lib/glossary";
 
@@ -94,11 +94,15 @@ function Figure({
 }) {
   return (
     <figure>
-      <div className="overflow-hidden rounded-xl border border-line bg-[#f7f6f2]">
+      {/* opens the full-size image: the small text in a figure is hard to read on a phone */}
+      <a href={src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line bg-[#f7f6f2]">
         <Image src={src} alt={alt} width={1280} height={720} className="h-auto w-full" />
-      </div>
+      </a>
       <figcaption className="mt-2 text-sm leading-6 text-muted">
-        <span className="font-medium text-ink">Figure {n}.</span> {caption}
+        <span className="font-medium text-ink">Figure {n}.</span> {caption}{" "}
+        <a href={src} target="_blank" rel="noreferrer" className="text-[#0B5CAB] underline underline-offset-4 lg:hidden">
+          Open full size
+        </a>
       </figcaption>
     </figure>
   );
@@ -106,15 +110,17 @@ function Figure({
 
 export default function MethodologyPage() {
   return (
-    <div className="flex bg-white">
-      <aside className="sticky top-0 h-screen w-64 shrink-0 overflow-y-auto border-r border-line px-3 py-6 sm:w-72 sm:px-4">
+    <div className="bg-white lg:flex">
+      {/* the sidebar only where there is room for it; phones get the menu bar below */}
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 overflow-y-auto border-r border-line px-4 py-6 lg:block">
         <MethodologyToc />
       </aside>
+      <MethodologyMobileToc />
       <main className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-12">
         <article className="mx-auto max-w-3xl">
           <header>
             <p className="text-sm font-medium uppercase tracking-wide text-muted">Methodology</p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight text-ink">Responsible AI Benchmark</h1>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Responsible AI Benchmark</h1>
             <div className="mt-8 border-l-2 border-ink pl-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Summary</p>
               <p className="mt-2 text-[16px] leading-7 text-ink">
