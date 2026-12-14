@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DOCS_URL, SECTIONS, glossary, type SectionId } from "@/lib/glossary";
 
-export function MethodologyToc() {
+/** Section list and search. `heading` = false leaves out the big "Methodology" title (phone menu). */
+export function MethodologyToc({ heading = true }: { heading?: boolean }) {
   const [current, setCurrent] = useState<SectionId>(SECTIONS[0].id);
   const [query, setQuery] = useState("");
   const terms = useMemo(() => glossary(), []);
@@ -36,8 +37,8 @@ export function MethodologyToc() {
 
   return (
     <nav aria-label="On this page" className="flex h-full flex-col">
-      <p className="px-3 text-2xl font-semibold uppercase tracking-wide text-ink">Methodology</p>
-      <label className="mt-4 block px-3">
+      {heading ? <p className="px-3 text-2xl font-semibold uppercase tracking-wide text-ink">Methodology</p> : null}
+      <label className={`${heading ? "mt-4" : ""} block px-3`}>
         <span className="sr-only">Search this page</span>
         <input
           type="search"
@@ -95,5 +96,32 @@ export function MethodologyToc() {
         Full guide
       </a>
     </nav>
+  );
+}
+
+/**
+ * Phones and small tablets: the section list as a menu bar that stays at the top of the screen
+ * (the sidebar would take most of the width). Choosing a section closes it.
+ */
+export function MethodologyMobileToc() {
+  const menu = useRef<HTMLDetailsElement>(null);
+  return (
+    <details
+      ref={menu}
+      className="group sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur lg:hidden"
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("a[href^='#']") && menu.current) menu.current.open = false;
+      }}
+    >
+      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+        <span>On this page</span>
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="max-h-[70vh] overflow-y-auto px-2 pb-4">
+        <MethodologyToc heading={false} />
+      </div>
+    </details>
   );
 }
